@@ -29,7 +29,7 @@ Everything to enter in App Store Connect, field by field. Character counts are c
 
 ## Pricing and availability
 
-Free, in every territory.
+Free, in every territory except **China mainland**. China requires an Internet Publishing License (网络出版服务许可证) for apps with book content, and App Review stopped 1.1.0 (24) for it (Guideline 2.1). Untick China mainland under Pricing and Availability > App Availability; Hong Kong, Macau and Taiwan stay.
 
 ## App privacy
 
