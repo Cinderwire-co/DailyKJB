@@ -34,6 +34,8 @@ class AIChannel: NSObject {
                 run(result) { try await Writer.wordMeaning(args) }
             case "quiz":
                 run(result) { try await Writer.quiz(args) }
+            case "mark":
+                run(result) { try await Writer.mark(args) }
             default:
                 result(FlutterMethodNotImplemented)
             }
@@ -96,9 +98,13 @@ private enum Writer {
         (args[key] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    static func session(_ task: String) -> LanguageModelSession {
-        LanguageModelSession(instructions: rules + "\n\n" + task)
+    static func session(_ task: String, model: SystemLanguageModel = .default) -> LanguageModelSession {
+        LanguageModelSession(model: model, instructions: rules + "\n\n" + task)
     }
+
+    /// For the quiz, which reads the verses back: the Bible's battles and
+    /// judgements trip the default guardrails.
+    static let permissive = SystemLanguageModel(guardrails: .permissiveContentTransformations)
 
     static func json<T: Encodable>(_ value: T) throws -> String {
         String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
@@ -180,35 +186,70 @@ private enum Writer {
 
     // MARK: A quiz
 
+    // The app writes the quiz a few verses at a time, and asks a question only
+    // if it holds up against the verses (lib/services/ai_quiz.dart) and `mark`,
+    // not told the answer, finds it the one right choice.
+
     @Generable
     struct Question: Encodable {
-        @Guide(description: "A clear question on what the passage says, answerable from the passage alone")
+        @Guide(description: "Words copied exactly from the one verse that answers the question")
+        var quote: String
+        @Guide(description: "A question those words answer, clear without the verses: who did something, who said words it quotes, what happened, where, or how many")
         var question: String
-        @Guide(description: "Four short answer choices; only one is right", .count(4))
-        var choices: [String]
-        @Guide(description: "The index (0 to 3) of the right choice")
-        var answer: Int
-        @Guide(description: "The verse that answers it, \"Book chapter:verse\"")
-        var reference: String
+        @Guide(description: "The right answer: a name, a place, a number or a few words, in the verses' own words")
+        var answer: String
+        @Guide(description: "Three wrong answers of the same kind (other names, places or numbers), each untrue", .count(3))
+        var wrong: [String]
     }
 
     @Generable
     struct Quiz: Encodable {
-        @Guide(description: "Five questions spread across the passage", .count(5))
+        @Guide(description: "Two questions, on different verses", .count(2))
         var questions: [Question]
     }
 
     static func quiz(_ args: [String: Any]) async throws -> String {
         let prompt = """
-        The passage just read, \(text(args, "passage")):
+        \(text(args, "passage")):
 
         \(text(args, "text"))
 
-        Write a short quiz to check that it was read with understanding: what happened, who said what, what it teaches. Use only this passage. Make the wrong choices believable but plainly wrong from the text.
+        Write two questions to check that these verses were read. Ask only what they plainly say: who did or said something, what happened, where, how many. The answer must be in these verses, not from memory or elsewhere in the Bible. When a verse goes on with someone's words, the speaker is the one the verses before name. Each question must make sense without the verses in front of you: name who or what it asks about, and quote the words when it asks who said them. Write numbers in words, as the verses do.
         """
-        let s = session("You write a short Bible quiz for someone who just read a passage.")
-        let r = try await s.respond(to: prompt, generating: Quiz.self, options: GenerationOptions(temperature: 0.4))
+        let s = session("You write a short Bible quiz for someone who just read a passage.", model: permissive)
+        let r = try await s.respond(to: prompt, generating: Quiz.self, options: GenerationOptions(temperature: 0.3))
         return try json(r.content)
+    }
+
+    // MARK: Marking a question, to check it
+
+    /// Which choices are right, from the verses alone, as JSON indexes ("[1]";
+    /// "[]" for none). Asked for letters in plain text: a choice written out
+    /// can be cut short to another that starts the same, and plain text is
+    /// what the permissive guardrails let through, where Pharaoh's host
+    /// drowning or Cain slaying Abel would otherwise stop it.
+    static func mark(_ args: [String: Any]) async throws -> String {
+        let letters = ["A", "B", "C", "D"]
+        let choices = Array((args["choices"] as? [String] ?? []).prefix(letters.count))
+        let prompt = """
+        \(text(args, "passage")):
+
+        \(text(args, "text"))
+
+        \(text(args, "question"))
+        \(zip(letters, choices).map { "\($0). \($1)" }.joined(separator: "\n"))
+
+        Which of these answers are right, from these verses alone? Give every one that is right, even if it says it another way.
+
+        Reply with only the letters, separated by commas (for example: B, D), or None.
+        """
+        let s = session("You mark a quiz on a few Bible verses, from those verses alone.", model: permissive)
+        let r = try await s.respond(to: prompt, options: GenerationOptions(samplingMode: .greedy))
+        let marked = r.content.uppercased()
+            .split { !$0.isLetter }
+            .compactMap { letters.firstIndex(of: String($0)) }
+            .filter { $0 < choices.count }
+        return try json(Array(Set(marked)).sorted())
     }
 }
 

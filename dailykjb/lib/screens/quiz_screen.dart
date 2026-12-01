@@ -13,8 +13,9 @@ import '../ui/kit.dart';
 import '../ui/theme.dart';
 
 /// A quiz on the day's reading. With Apple Intelligence on the phone,
-/// questions on what the passage says; otherwise (or if they don't come out
-/// right) verses from it with words to fill in. Pass, and the day is read.
+/// questions on what the passage says, each checked against the verses;
+/// otherwise (or if too few hold up) verses from it with words to fill in.
+/// Pass, and the day is read.
 class QuizScreen extends StatefulWidget {
   const QuizScreen({super.key, required this.reading});
   final DayReading reading;
@@ -60,17 +61,10 @@ class _QuizScreenState extends State<QuizScreen> {
   Future<void> _start() async {
     if (AiService.i.ready) {
       try {
-        final text = [
-          for (final s in widget.reading.spans)
-            '${s.label}\n${s.verses().map((v) => '${v.$1} ${v.$2}').join('\n')}',
-        ].join('\n\n');
-        final qs = await AiService.i.quiz(
-          Kjb.describe(widget.reading.spans),
-          text,
-        );
+        final qs = await AiService.i.quiz(widget.reading.spans);
         if (!mounted) return;
         setState(() {
-          _ai = qs.take(5).toList();
+          _ai = qs;
           _loading = false;
         });
         return;
@@ -158,12 +152,17 @@ class _QuizScreenState extends State<QuizScreen> {
       title: 'Quiz',
       body: Stack(
         children: [
-          if (_loading)
-            Waiting(
-              text: AiService.i.ready
-                  ? 'Writing questions on this device…'
-                  : null,
+          if (_loading && AiService.i.ready)
+            ValueListenableBuilder(
+              valueListenable: AiService.i.quizReady,
+              builder: (context, n, _) => Waiting(
+                text:
+                    'Writing questions on this device, each checked against the verses…'
+                    '${n > 0 ? '\n$n of ${AiService.quizLength} ready' : ''}',
+              ),
             )
+          else if (_loading)
+            const Waiting()
           else if (_count == 0)
             const Empty('There isn\'t enough here for a quiz.')
           else if (_result != null)

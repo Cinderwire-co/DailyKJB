@@ -10,6 +10,7 @@ import '../bible/kjb.dart';
 import '../models/reading.dart';
 import '../providers/app_provider.dart';
 import '../screenshots.dart';
+import '../services/ai_service.dart';
 import '../services/marks.dart';
 import '../ui/kit.dart';
 import '../ui/theme.dart';
@@ -46,6 +47,7 @@ class _ReadingScreenState extends State<ReadingScreen> with VerseActions {
   void initState() {
     super.initState();
     if (Screenshots.scene == 'reading') _toEnd();
+    _lastPage();
     final prov = context.read<AppProvider>();
     if ((prov.userData?.appBlockingEnabled ?? false) &&
         !prov.isDayComplete(widget.reading.planDay)) {
@@ -87,6 +89,17 @@ class _ReadingScreenState extends State<ReadingScreen> with VerseActions {
       _page = i;
       pick.clear();
     });
+    _lastPage();
+  }
+
+  // On the day's last chapter, the quiz starts being written, so it's there
+  // (or nearly) by the end of the reading
+  void _lastPage() {
+    if (_page == _spans.length - 1 &&
+        AiService.i.ready &&
+        !context.read<AppProvider>().isDayComplete(widget.reading.planDay)) {
+      AiService.i.quiz(_spans).ignore();
+    }
   }
 
   void _step(int by) => _pages.animateToPage(

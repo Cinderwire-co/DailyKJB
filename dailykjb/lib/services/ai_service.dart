@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io' show Platform;
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../bible/kjb.dart';
 import '../bible/study_data.dart';
+import 'ai_quiz.dart';
 
 /// Whether this phone can write with Apple Intelligence.
 enum AiState {
@@ -248,31 +250,101 @@ class AiService extends ChangeNotifier {
     return r;
   }
 
-  /// A few questions on what was read, to check understanding.
-  Future<List<AiQuestion>> quiz(String passage, String text) async {
-    final r = await _call('quiz', {
-      'passage': passage,
-      'text': _trim(text, 6000),
-    });
-    final j = jsonDecode(_json(r)) as Map<String, dynamic>;
-    final out = <AiQuestion>[];
-    for (final q in (j['questions'] as List? ?? const [])) {
-      if (q is! Map) continue;
-      final choices = [
-        for (final c in (q['choices'] as List? ?? const []))
-          if (c is String && c.trim().isNotEmpty) c.trim(),
-      ];
-      final answer = (q['answer'] as num?)?.toInt() ?? -1;
-      final question = (q['question'] as String? ?? '').trim();
-      if (question.isEmpty || choices.length < 2) continue;
-      if (answer < 0 || answer >= choices.length) continue;
-      final ref = q['reference'] is String
-          ? Kjb.verse(q['reference'])?.$1
-          : null;
-      out.add(AiQuestion(question, choices, answer, ref ?? ''));
+  /// How many questions the quiz has, and the fewest worth asking.
+  static const quizLength = 5, quizLeast = 3;
+
+  /// How many of the quiz's questions have held up so far, while it's written.
+  final quizReady = ValueNotifier(0);
+
+  String? _quizFor;
+  Future<List<AiQuestion>>? _quiz;
+
+  /// A quiz on the day's reading, written once (it can be started while the
+  /// reading is read, and the quiz screen waits for the same one).
+  ///
+  /// The model is small and gets things wrong when it reads a whole day at
+  /// once (it once said Seth, not the LORD, spoke Genesis 4:7), so the
+  /// questions are written on a few verses at a time and each must hold up
+  /// twice before it's asked: against the verses themselves ([QuizCheck]),
+  /// and to the model marking it, not told the answer, the choices in two
+  /// orders: the answer, and only the answer, is right. Fails with fewer
+  /// than [quizLeast].
+  Future<List<AiQuestion>> quiz(List<ChapterSpan> spans) {
+    final key = Kjb.describe(spans);
+    if (key != _quizFor || _quiz == null) {
+      _quizFor = key;
+      quizReady.value = 0;
+      _quiz = _writeQuiz(spans);
     }
-    if (out.isEmpty) throw Exception("The questions didn't come out right.");
-    return out;
+    return _quiz!;
+  }
+
+  Future<List<AiQuestion>> _writeQuiz(List<ChapterSpan> spans) async {
+    final key = _quizFor;
+    final random = Random();
+    final kept = <(Checked, AiQuestion)>[];
+    final until = DateTime.now().add(const Duration(minutes: 2));
+    // Twice round if need be: the model writes new questions each time
+    final excerpts = Excerpt.spread(Excerpt.of(spans));
+    for (final e in [...excerpts, ...excerpts]) {
+      if (kept.length >= quizLength || DateTime.now().isAfter(until)) break;
+      final List<Draft> drafts;
+      try {
+        drafts = Draft.listFrom(
+          jsonDecode(
+            _json(await _call('quiz', {'passage': e.label, 'text': e.text})),
+          ),
+        );
+      } catch (_) {
+        continue; // the model's safety check stops at some verses (Cain slew Abel); others will do
+      }
+      for (final d in drafts) {
+        final c = QuizCheck.check(d, e);
+        if (c == null || kept.length >= quizLength) continue;
+        if (kept.any((k) => k.$1.reference == c.reference)) continue;
+        final choices = [d.answer, ...d.wrong]..shuffle(random);
+        if (!await _onlyRight(e, d, choices) ||
+            !await _onlyRight(e, d, choices.reversed.toList())) {
+          continue;
+        }
+        kept.add((
+          c,
+          AiQuestion(
+            d.question,
+            choices,
+            choices.indexOf(d.answer),
+            c.reference,
+          ),
+        ));
+        if (_quizFor == key) quizReady.value = kept.length;
+      }
+    }
+    if (kept.length < quizLeast) {
+      throw Exception("Too few questions held up.");
+    }
+    kept.sort(
+      (a, b) => a.$1.order != b.$1.order
+          ? a.$1.order - b.$1.order
+          : a.$1.verse - b.$1.verse,
+    );
+    return [for (final k in kept) k.$2];
+  }
+
+  /// Whether the model, given the question and the choices but not the
+  /// answer, marks the answer right and nothing else, from the verses alone.
+  Future<bool> _onlyRight(Excerpt e, Draft d, List<String> choices) async {
+    try {
+      final r = await _call('mark', {
+        'passage': e.label,
+        'text': e.text,
+        'question': d.question,
+        'choices': choices,
+      });
+      final marked = (jsonDecode(r) as List).cast<num>();
+      return marked.length == 1 && choices[marked.single.toInt()] == d.answer;
+    } catch (_) {
+      return false;
+    }
   }
 
   static String _trim(String s, int max) =>

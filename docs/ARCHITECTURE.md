@@ -40,12 +40,18 @@ AiService (Dart) ──MethodChannel com.dailykjb/ai──► AIChannel.swift �
    availability                                        SystemLanguageModel.default.availability
    explainVerse  ──── verse, context, Strong's, xrefs ─► guided generation: VerseNotes
    wordMeaning   ──── word, verse, Strong's, Webster's ► plain text
-   quiz          ──── the day's chapters ──────────────► guided generation: Quiz
+   quiz          ──── a few verses at a time ──────────► guided generation: Quiz (a quote, the answer, wrong ones)
+   mark          ──── verses, a question, choices ─────► the letters of every right choice
 ```
 
 - Every request carries the same instructions (King James only, no other translations, Strong's only explains the English, nothing invented), in `AIChannel.swift`.
 - Results are kept in `shared_preferences`, so a verse's notes are written once.
 - References in the notes are checked with `Kjb.verse()`; any that isn't a real verse is dropped.
+- The quiz. Given a whole day to read at once, the model marked the wrong choice right four times in five (Seth, not the LORD, saying "If thou doest well" in Genesis 4:7). So `AiService.quiz` has it write two questions at a time on about a thousand characters of the reading (`Excerpt`, `lib/services/ai_quiz.dart`), start, middle, then between, and asks a question only if it holds up twice:
+  - against the verses (`QuizCheck`): the quote it gives is in one verse word for word, which is the reference shown; the answer's words are in that verse or the few around it, and any number is one of theirs, read as the King James writes them ("an hundred eighty and two" is 182); no wrong choice could also be right (the same words or number; the LORD and God; the verses' own words; Mary, when the answer is "his sisters"); nothing is given away, and nothing is asked about words the question doesn't give ("Who said these words?");
+  - to the model marking it (`mark`), not told the answer, the choices in two orders: it must find the answer right, and only the answer. It replies with letters in plain text: a choice written out can be cut short to another that starts the same, and plain text is what the permissive guardrails pass, where the default ones stop at Cain slaying Abel or Pharaoh's host drowning.
+
+  Five questions, in the order of the reading; with fewer than three, it's the word quiz. It's written once a reading, starting when the day's last chapter is open, so it's mostly ready when the reading is done. `test/ai_quiz_test.dart` has the cases it caught.
 - `FoundationModels` is weak linked (Runner's `OTHER_LDFLAGS`), so the app opens on iOS 16 to 25. Where the model isn't available the features are hidden, or a line says how to turn Apple Intelligence on.
 
 ## Focus Mode (Screen Time)
