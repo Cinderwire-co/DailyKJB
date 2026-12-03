@@ -330,6 +330,7 @@ class _TodayTabState extends State<TodayTab> {
     final r = prov.getTodaysReading();
     final catchUp = r.planDay < prov.getCurrentPlanDay();
     final focus = prov.userData?.appBlockingEnabled ?? false;
+    final minutes = prov.minutesFor(r);
     return Panel(
       accent: true,
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
@@ -356,7 +357,7 @@ class _TodayTabState extends State<TodayTab> {
               Icon(CupertinoIcons.time, size: 15, color: p.faded),
               const SizedBox(width: 5),
               Text(
-                'About ${r.minutes} ${r.minutes == 1 ? 'minute' : 'minutes'}',
+                'About $minutes ${minutes == 1 ? 'minute' : 'minutes'}',
                 style: p.small,
               ),
               if (focus) ...[
@@ -520,7 +521,12 @@ class _TodayTabState extends State<TodayTab> {
       if (r != null) {
         push(
           context,
-          VerseStudyScreen(book: r.$1, chapter: r.$2, verse: r.$3 ?? 1),
+          VerseStudyScreen(
+            book: r.$1,
+            chapter: r.$2,
+            verse: r.$3 ?? 1,
+            origin: StudyOrigin('Today', ModalRoute.of(context)!),
+          ),
         );
       }
     }

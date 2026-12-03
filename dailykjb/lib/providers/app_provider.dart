@@ -465,6 +465,23 @@ class AppProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Words a minute: as measured (Psalm 1, in Settings or on first open), or
+  /// an unhurried pace until then.
+  int get readingWpm => _userData?.readingWpm ?? defaultWpm;
+  bool get readingWpmMeasured => _userData?.readingWpm != null;
+  static const defaultWpm = 200;
+
+  Future<void> setReadingWpm(int wpm) async {
+    if (_userData == null) return;
+    _userData!.readingWpm = wpm;
+    await _save();
+    notifyListeners();
+  }
+
+  /// About how long a day's reading takes, at the reader's pace.
+  int minutesFor(DayReading reading) =>
+      (reading.wordCount / readingWpm).ceil().clamp(1, 999);
+
   bool get aiEnabled => _userData?.aiEnabled ?? true;
 
   Future<void> setAiEnabled(bool on) async {
@@ -581,8 +598,10 @@ class AppProvider extends ChangeNotifier {
 
   /// Minimum reading time before a reading can be marked done while Focus
   /// Mode is on: the day's words at 200 a minute, at least 30 seconds.
+  /// The time Focus Mode asks for with a day's reading: as long as it takes
+  /// to read at the reader's pace, half a minute to half an hour.
   int minReadingSeconds(DayReading reading) =>
-      ((reading.wordCount / 200) * 60).ceil().clamp(30, 1800);
+      ((reading.wordCount / readingWpm) * 60).ceil().clamp(30, 1800);
 
   // --- App blocking ---
 

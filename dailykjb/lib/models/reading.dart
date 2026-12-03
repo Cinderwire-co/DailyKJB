@@ -59,9 +59,6 @@ class DayReading {
     }
     return n;
   }
-
-  /// Minutes at an unhurried reading pace.
-  int get minutes => (wordCount / 200).ceil().clamp(1, 999);
 }
 
 class PassageData {

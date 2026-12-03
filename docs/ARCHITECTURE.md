@@ -33,6 +33,14 @@ Days are counted by calendar date in UTC (`AppProvider._daysBetween`), so neithe
 
 `ChapterView` (`lib/screens/reader.dart`) draws one chapter, or the part a plan gives: verse numbers in the margin, a red initial, highlights on the words only, notes under the chapter. The Bible tab and the day's reading both put chapters in a `PageView`, one to a page, with haptics on each turn. `VerseActions` is the shared behaviour behind the floating panel: highlight, note, copy, share, study.
 
+A study never leaves where it began. Its cross references, and the verses in Strong's and Webster's, open a `PassageScreen` on top: the Bible a chapter to a page, with the same panel, so a verse there can be studied in turn, and so on as deep as it goes. A swipe back goes back a step; the `StudyOrigin` ("↩ Day 41", "↩ Gen. 4", "↩ Today") at the top of each goes straight back to the start. The day's reading stays open underneath all of it, so its time keeps counting.
+
+### Reading time
+
+Focus Mode asks for the time a day's reading takes at the reader's pace (`AppProvider.minReadingSeconds`, half a minute to half an hour) before it can be marked read. The pace is measured on Psalm 1 (`ReadingSpeedTest`, `lib/widgets/reading_speed.dart`): Start, read, Done, 130 words over the time, kept between 100 and 450 words a minute. It's a step of the first open, and can be measured again in Settings or under "Keep reading"; until then it's 200. The same pace gives Today's "about N minutes" and the widget's.
+
+`ReadingClock` (`lib/services/reading_clock.dart`) keeps the time spent by plan day. It counts each second the day's reading is open with the app in front, studies and passages on top of it included, and is kept when the reading is closed, so coming back goes on from there.
+
 ## Apple Intelligence
 
 ```

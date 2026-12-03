@@ -3,6 +3,7 @@ import 'package:daily_kjb/bible/study_data.dart';
 import 'package:daily_kjb/models/user_data.dart';
 import 'package:daily_kjb/services/bible_service.dart';
 import 'package:daily_kjb/utils/constants.dart';
+import 'package:daily_kjb/widgets/reading_speed.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -142,6 +143,27 @@ void main() {
       expect(u.completedReadings, [0, 1, 2]);
       expect(u.themeMode, 'system');
       expect(u.verseLayout, 'lines');
+      expect(u.readingWpm, isNull); // not measured: the unhurried pace
+    });
+
+    test('a measured reading speed is kept', () {
+      final u = UserData.create(
+        name: 'Ann',
+        planId: 'whole_bible',
+        targetDays: 365,
+      )..readingWpm = 340;
+      expect(UserData.fromJsonString(u.toJsonString())!.readingWpm, 340);
+    });
+  });
+
+  group('Reading speed', () {
+    test('words over the time, kept between 100 and 450 a minute', () {
+      // Psalm 1 is 130 words
+      expect(Kjb.verses(19, 1).fold(0, (n, v) => n + v.split(' ').length), 130);
+      expect(ReadingSpeedTest.wpmFor(130, const Duration(seconds: 30)), 260);
+      expect(ReadingSpeedTest.wpmFor(130, const Duration(seconds: 23)), 339);
+      expect(ReadingSpeedTest.wpmFor(130, const Duration(seconds: 7)), 450);
+      expect(ReadingSpeedTest.wpmFor(130, const Duration(minutes: 3)), 100);
     });
   });
 }

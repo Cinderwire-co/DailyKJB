@@ -9,25 +9,29 @@ import '../screenshots.dart';
 import '../services/ai_service.dart';
 import '../ui/kit.dart';
 import '../ui/theme.dart';
-import 'reader.dart' show openInBible;
-
-typedef OpenAt = void Function(int book, int chapter, [int? verse]);
+import 'passage_screen.dart';
+import 'reader.dart' show BackToOrigin, StudyOrigin;
 
 /// A verse to study: each word underlined to tap for the Hebrew or Greek
 /// behind it (Strong's) and what it meant in 1828 (Webster's), together; its
 /// cross references; and, on an iPhone with Apple Intelligence, study notes
 /// written on the phone. All of it works with no connection.
+///
+/// A reference opens its passage on top ([PassageScreen]), so a swipe back
+/// returns here, and on to where the study began ([origin]).
 class VerseStudyScreen extends StatefulWidget {
   const VerseStudyScreen({
     super.key,
     required this.book,
     required this.chapter,
     required this.verse,
-    this.onOpen,
+    this.origin,
+    this.nested = false,
   });
 
   final int book, chapter, verse;
-  final OpenAt? onOpen;
+  final StudyOrigin? origin;
+  final bool nested; // opened from a passage on the way: show the way back
 
   @override
   State<VerseStudyScreen> createState() => _VerseStudyScreenState();
@@ -135,17 +139,11 @@ class _VerseStudyScreenState extends State<VerseStudyScreen> {
     return _taps[i];
   }
 
-  // To a verse in the Bible: back to the page this came from, which opens it;
-  // or, from elsewhere, to the Bible tab
-  void _open(int b, int c, [int? v]) {
-    final go = widget.onOpen;
-    if (go == null) {
-      openInBible(context, b, c, v);
-      return;
-    }
-    Navigator.of(context).pop();
-    go(b, c, v);
-  }
+  // To a verse in the Bible: its passage, on top of this
+  void _open(int b, int c, [int? v]) => push(
+    context,
+    PassageScreen(book: b, chapter: c, verse: v, origin: widget.origin),
+  );
 
   Future<void> _word(int i) async {
     final s = _s;
@@ -191,6 +189,8 @@ class _VerseStudyScreenState extends State<VerseStudyScreen> {
     return Leaf(
       title: ref,
       actions: [
+        if (widget.nested && widget.origin != null)
+          BackToOrigin(widget.origin!),
         Tap(
           onTap: _verse > 1 ? () => _step(-1) : null,
           padding: const EdgeInsets.all(10),

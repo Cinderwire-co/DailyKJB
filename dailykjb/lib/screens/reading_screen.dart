@@ -12,8 +12,10 @@ import '../providers/app_provider.dart';
 import '../screenshots.dart';
 import '../services/ai_service.dart';
 import '../services/marks.dart';
+import '../services/reading_clock.dart';
 import '../ui/kit.dart';
 import '../ui/theme.dart';
+import '../widgets/reading_speed.dart';
 import 'bible_screen.dart' show readingStyleSheet;
 import 'quiz_screen.dart';
 import 'reader.dart';
@@ -32,8 +34,15 @@ class _ReadingScreenState extends State<ReadingScreen> with VerseActions {
   final _pages = PageController();
   final _endKey = GlobalKey();
   int _page = 0;
-  int _remaining = 0;
+  int _need = 0; // the time Focus Mode asks for, at the reader's pace
   Timer? _timer;
+
+  int get _day => widget.reading.planDay;
+
+  // What's left of it: the clock keeps the day's time, here or not
+  int get _remaining => _timer == null
+      ? 0
+      : (_need - ReadingClock.i.seconds(_day)).clamp(0, _need);
 
   List<ChapterSpan> get _spans => widget.reading.spans;
   ChapterSpan get _span => _spans[_page.clamp(0, _spans.length - 1)];
@@ -50,12 +59,23 @@ class _ReadingScreenState extends State<ReadingScreen> with VerseActions {
     _lastPage();
     final prov = context.read<AppProvider>();
     if ((prov.userData?.appBlockingEnabled ?? false) &&
-        !prov.isDayComplete(widget.reading.planDay)) {
-      _remaining = prov.minReadingSeconds(widget.reading);
-      _timer = Timer.periodic(const Duration(seconds: 1), (t) {
-        if (!mounted) return t.cancel();
-        setState(() => _remaining--);
-        if (_remaining <= 0) t.cancel();
+        !prov.isDayComplete(_day)) {
+      _need = prov.minReadingSeconds(widget.reading);
+      ReadingClock.i.load().then((_) {
+        if (!mounted) return;
+        // Counted while this is open, under a study or a cross reference too
+        // (they open on top of it), and only with the app in front
+        setState(
+          () => _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+            if (!mounted ||
+                WidgetsBinding.instance.lifecycleState !=
+                    AppLifecycleState.resumed) {
+              return;
+            }
+            ReadingClock.i.tick(_day);
+            setState(() {});
+          }),
+        );
       });
     }
   }
@@ -75,13 +95,13 @@ class _ReadingScreenState extends State<ReadingScreen> with VerseActions {
   @override
   void dispose() {
     _timer?.cancel();
+    ReadingClock.i.save();
     _pages.dispose();
     super.dispose();
   }
 
   @override
-  void openAt(int book, int chapter, [int? verse]) =>
-      openInBible(context, book, chapter, verse);
+  String get originLabel => 'Day $_day';
 
   void _turned(int i) {
     HapticFeedback.selectionClick();
@@ -115,6 +135,17 @@ class _ReadingScreenState extends State<ReadingScreen> with VerseActions {
     );
     if (!mounted) return;
     Navigator.pop(context, true);
+  }
+
+  // Read faster (or slower) than the time asked: measured again, it's worked
+  // out again
+  Future<void> _measure() async {
+    await measureReadingSpeed(context, dayWords: widget.reading.wordCount);
+    if (!mounted) return;
+    setState(
+      () =>
+          _need = context.read<AppProvider>().minReadingSeconds(widget.reading),
+    );
   }
 
   Future<void> _quiz() async {
@@ -254,6 +285,7 @@ class _ReadingScreenState extends State<ReadingScreen> with VerseActions {
 
   Widget _end(bool done) {
     final p = context.parch;
+    final prov = context.read<AppProvider>();
     final waiting = _remaining > 0;
     return Padding(
       key: _endKey,
@@ -288,15 +320,33 @@ class _ReadingScreenState extends State<ReadingScreen> with VerseActions {
                   : CupertinoIcons.checkmark_alt,
               onTap: waiting ? null : _complete,
             ),
-            if (waiting)
+            if (waiting) ...[
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
-                  'Focus Mode asks for a little time with the reading first.',
+                  'Focus Mode asks for the time this takes at ${prov.readingWpm} words a minute. Time spent studying counts.',
                   textAlign: TextAlign.center,
                   style: p.small.copyWith(fontSize: 13),
                 ),
               ),
+              Center(
+                child: Tap(
+                  onTap: _measure,
+                  padding: const EdgeInsets.all(8),
+                  child: Text(
+                    prov.readingWpmMeasured
+                        ? 'Measure your reading speed again'
+                        : 'Measure your reading speed',
+                    style: p.small.copyWith(
+                      fontSize: 13,
+                      color: p.accent,
+                      decoration: TextDecoration.underline,
+                      decorationColor: p.accent,
+                    ),
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 10),
             ParchButton(
               'Take the quiz',

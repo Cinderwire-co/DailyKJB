@@ -10,10 +10,11 @@ import '../ui/kit.dart';
 import '../ui/theme.dart';
 import '../utils/constants.dart';
 import '../widgets/passcode_dialog.dart';
+import '../widgets/reading_speed.dart';
 import 'focus_screen.dart' show chooseBlockedApps, requestFocusAccess;
 
-/// First open: a name, a plan, how long, a reminder, a Psalm or Proverb
-/// alongside, light or dark, and Focus Mode if wanted.
+/// First open: a name, a plan, how long, how quickly they read, a reminder,
+/// a Psalm or Proverb alongside, light or dark, and Focus Mode if wanted.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -33,8 +34,27 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   String _theme = 'system';
   bool _focus = false;
   bool _busy = false;
+  int? _wpm; // measured on Psalm 1, or the unhurried pace if skipped
+  int _planWords = 0; // the whole plan, for a day's time at their pace
 
-  static const _count = 8;
+  static const _count = 9;
+
+  @override
+  void initState() {
+    super.initState();
+    _countWords(_plan);
+  }
+
+  Future<void> _countWords(String id) async {
+    final units = await context.read<AppProvider>().unitsFor(id);
+    var n = 0;
+    for (final u in units) {
+      for (final v in u.span.verses()) {
+        n += v.$2.split(' ').length;
+      }
+    }
+    if (mounted && id == _plan) setState(() => _planWords = n);
+  }
 
   @override
   void dispose() {
@@ -63,6 +83,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       _durations = d;
       if (!d.contains(_days)) _days = 365;
     });
+    _countWords(id);
   }
 
   Future<void> _setUpFocus() async {
@@ -109,6 +130,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       notificationMinute: _time.minute,
       themeMode: _theme,
     );
+    if (_wpm != null) await prov.setReadingWpm(_wpm!);
     if (_focus && mounted) {
       final code = await showPasscodeDialog(
         context: context,
@@ -161,6 +183,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       _nameStep(),
                       _planStep(),
                       _lengthStep(),
+                      _paceStep(),
                       _reminderStep(),
                       _extrasStep(),
                       _lookStep(),
@@ -366,6 +389,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ),
             ),
           ),
+      ],
+    );
+  }
+
+  Widget _paceStep() {
+    return _step(
+      title: 'How quickly do you read?',
+      text: 'Read a psalm at your everyday pace, so each day\'s reading time is worked out for you. With Focus Mode on, it\'s the time it asks for before the apps open. You can skip this, or measure again in Settings.',
+      children: [
+        ReadingSpeedTest(
+          dayWords: _planWords == 0 ? null : (_planWords / _days).round(),
+          onMeasured: (w) => setState(() => _wpm = w),
+        ),
       ],
     );
   }

@@ -22,6 +22,7 @@ class UserData {
   String readingFont; // 'garamond', 'georgia', 'sans'
   String verseLayout; // 'lines' (a verse to a line) or 'paragraph'
   bool aiEnabled; // Use Apple Intelligence on this device when it's there
+  int? readingWpm; // Words a minute, measured on Psalm 1; null until then
   List<String> readDates; // Dates (yyyy-MM-dd) the user completed a reading
   int extraChaptersRead; // Chapters read in the Bible reader tab
   int searchesPerformed; // Searches performed in the Bible reader tab
@@ -50,6 +51,7 @@ class UserData {
     this.readingFont = 'garamond',
     this.verseLayout = 'lines',
     this.aiEnabled = true,
+    this.readingWpm,
     List<String>? readDates,
     this.extraChaptersRead = 0,
     this.searchesPerformed = 0,
@@ -115,6 +117,7 @@ class UserData {
       readingFont: json['readingFont'] ?? 'garamond',
       verseLayout: json['verseLayout'] ?? 'lines',
       aiEnabled: json['aiEnabled'] ?? true,
+      readingWpm: (json['readingWpm'] as num?)?.toInt(),
       readDates: List<String>.from(json['readDates'] ?? []),
       extraChaptersRead: json['extraChaptersRead'] ?? 0,
       searchesPerformed: json['searchesPerformed'] ?? 0,
@@ -146,6 +149,7 @@ class UserData {
       'readingFont': readingFont,
       'verseLayout': verseLayout,
       'aiEnabled': aiEnabled,
+      'readingWpm': readingWpm,
       'readDates': readDates,
       'extraChaptersRead': extraChaptersRead,
       'searchesPerformed': searchesPerformed,

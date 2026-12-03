@@ -53,7 +53,7 @@ class WidgetSync {
                 'day': next.planDay,
                 'title': next.title,
                 'short': next.shortTitle,
-                'minutes': next.minutes,
+                'minutes': prov.minutesFor(next),
               },
         'verses': [
           for (final v in verses)

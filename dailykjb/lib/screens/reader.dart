@@ -26,6 +26,51 @@ void openInBible(BuildContext context, int book, int chapter, [int? verse]) {
   BibleNav.target.value = (book, chapter, verse);
 }
 
+/// Where a study began: the day's reading, the Bible at a chapter, today's
+/// verse. Its cross references open on top of it, and theirs on top of them;
+/// however deep, one tap goes back here.
+class StudyOrigin {
+  const StudyOrigin(this.label, this.route);
+  final String label; // "Day 41", "Gen. 4"
+  final Route<dynamic> route;
+
+  void go(BuildContext context) =>
+      Navigator.of(context).popUntil((r) => r == route || r.isFirst);
+}
+
+/// "↩ Day 41": back to where the study began, past everything opened since.
+class BackToOrigin extends StatelessWidget {
+  const BackToOrigin(this.origin, {super.key});
+  final StudyOrigin origin;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.parch;
+    return Tap(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        origin.go(context);
+      },
+      padding: const EdgeInsets.fromLTRB(8, 10, 14, 10),
+      semantics: 'Back to ${origin.label}',
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(CupertinoIcons.arrow_uturn_left, size: 15, color: p.accent),
+          const SizedBox(width: 4),
+          Text(
+            origin.label,
+            style: p.small.copyWith(
+              color: p.accent,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// How the reader likes the Bible set: the type, its size, a verse to a line
 /// or as a paragraph.
 class ReaderStyle {
@@ -593,12 +638,18 @@ class SelectionPanel extends StatelessWidget {
   }
 }
 
-/// The actions behind the panel, shared by the Bible and the day's reading.
+/// The actions behind the panel, shared by the Bible, the day's reading, and
+/// a passage opened from a study.
 mixin VerseActions<T extends StatefulWidget> on State<T> {
   final pick = VersePick();
   int get pickBook;
   int get pickChapter;
-  void openAt(int book, int chapter, [int? verse]);
+
+  /// Where a study from here goes back to: here ("Day 41"), unless this is
+  /// itself on the way from somewhere.
+  String get originLabel;
+  StudyOrigin get studyOrigin =>
+      StudyOrigin(originLabel, ModalRoute.of(context)!);
 
   void tapVerse(int v) {
     HapticFeedback.selectionClick();
@@ -659,14 +710,15 @@ mixin VerseActions<T extends StatefulWidget> on State<T> {
 
   void studyPick() {
     if (pick.isEmpty) return;
-    final v = pick.runs.first.$1;
+    final v = pick.runs.first.$1, origin = studyOrigin;
     push(
       context,
       VerseStudyScreen(
         book: pickBook,
         chapter: pickChapter,
         verse: v,
-        onOpen: openAt,
+        origin: origin,
+        nested: origin.route != ModalRoute.of(context),
       ),
     );
   }

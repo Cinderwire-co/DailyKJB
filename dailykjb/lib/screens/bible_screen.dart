@@ -94,8 +94,11 @@ class BibleScreenState extends State<BibleScreen> with VerseActions {
     );
   }
 
-  /// To a chapter: the pages slide there (a neighbour) or jump (far off).
   @override
+  String get originLabel =>
+      Kjb.describe([ChapterSpan(_book, _chap)], short: true);
+
+  /// To a chapter: the pages slide there (a neighbour) or jump (far off).
   void openAt(int b, int c, [int? verse]) {
     final i = Kjb.index(b, c), p = _pages;
     if (p == null || !p.hasClients) return;
@@ -323,7 +326,7 @@ class BibleScreenState extends State<BibleScreen> with VerseActions {
                                 itemBuilder: (context, i) {
                                   final (b, c) = Kjb.at(i);
                                   final here = b == _book && c == _chap;
-                                  return _Turn(
+                                  return PageTurn(
                                     controller: pages,
                                     index: i,
                                     child: ChapterView(
@@ -333,7 +336,10 @@ class BibleScreenState extends State<BibleScreen> with VerseActions {
                                       onTapVerse: here ? tapVerse : (_) {},
                                       onOpenNote: openNote,
                                       bottomRoom: sel ? 190 : 40,
-                                      footer: _footer(i),
+                                      footer: TurnFooter(
+                                        index: i,
+                                        onStep: _step,
+                                      ),
                                     ),
                                   );
                                 },
@@ -358,18 +364,26 @@ class BibleScreenState extends State<BibleScreen> with VerseActions {
       ),
     );
   }
+}
 
-  Widget _footer(int i) {
+/// Under a chapter: to the one before, and the next.
+class TurnFooter extends StatelessWidget {
+  const TurnFooter({super.key, required this.index, required this.onStep});
+  final int index;
+  final ValueChanged<int> onStep;
+
+  @override
+  Widget build(BuildContext context) {
     final p = context.parch;
     return Padding(
       padding: const EdgeInsets.only(top: 26),
       child: Row(
         children: [
           Expanded(
-            child: i == 0
+            child: index == 0
                 ? const SizedBox()
                 : Tap(
-                    onTap: () => _step(-1),
+                    onTap: () => onStep(-1),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Row(
                       children: [
@@ -385,10 +399,10 @@ class BibleScreenState extends State<BibleScreen> with VerseActions {
                   ),
           ),
           Expanded(
-            child: i >= Kjb.total - 1
+            child: index >= Kjb.total - 1
                 ? const SizedBox()
                 : Tap(
-                    onTap: () => _step(1),
+                    onTap: () => onStep(1),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.end,
@@ -412,8 +426,9 @@ class BibleScreenState extends State<BibleScreen> with VerseActions {
 
 /// A page as it turns: the one going away dims a little and a soft shadow
 /// falls along its edge, as a leaf does.
-class _Turn extends StatelessWidget {
-  const _Turn({
+class PageTurn extends StatelessWidget {
+  const PageTurn({
+    super.key,
     required this.controller,
     required this.index,
     required this.child,

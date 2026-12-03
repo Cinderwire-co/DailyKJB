@@ -11,7 +11,7 @@ import 'package:share_plus/share_plus.dart';
 import '../bible/kjb.dart';
 import '../ui/kit.dart';
 import '../ui/theme.dart';
-import 'reader.dart' show openInBible;
+import 'passage_screen.dart';
 
 /// A verse to share: an image of it made on the phone, square for a post or
 /// tall for a story, on paper, in ink, or in ember; or just its words.
@@ -172,7 +172,13 @@ class _VerseShareScreenState extends State<VerseShareScreen> {
                 }),
                 action(CupertinoIcons.book, 'Read it', () {
                   final r = Kjb.ref(widget.reference);
-                  if (r != null) openInBible(context, r.$1, r.$2, r.$3);
+                  // On top of this, so the day's reading under it stays open
+                  if (r != null) {
+                    push(
+                      context,
+                      PassageScreen(book: r.$1, chapter: r.$2, verse: r.$3),
+                    );
+                  }
                 }),
               ],
             ),

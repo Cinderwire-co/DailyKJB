@@ -9,6 +9,7 @@ import '../services/ai_service.dart';
 import '../ui/kit.dart';
 import '../ui/theme.dart';
 import '../utils/constants.dart';
+import '../widgets/reading_speed.dart';
 import 'bible_screen.dart' show readingStyleSheet;
 import 'focus_screen.dart';
 import 'home_screen.dart' show choosePlanSheet;
@@ -199,6 +200,18 @@ class SettingsScreen extends StatelessWidget {
                   subtitle:
                       '${ReaderStyle.nameOf(prov.readingFont)} · ${(prov.fontScale * 100).round()}% · ${prov.verseLayout == 'paragraph' ? 'Paragraph' : 'Verse by verse'}',
                   onTap: () => readingStyleSheet(context),
+                ),
+                const Hairline(),
+                RowLink(
+                  icon: CupertinoIcons.timer,
+                  title: 'Reading speed',
+                  subtitle: prov.readingWpmMeasured
+                      ? '${prov.readingWpm} words a minute'
+                      : 'Not measured yet · ${AppProvider.defaultWpm} words a minute',
+                  onTap: () => measureReadingSpeed(
+                    context,
+                    dayWords: prov.getTodaysReading().wordCount,
+                  ),
                 ),
               ]),
               // Apple Intelligence is Apple's: nothing about it on Android
