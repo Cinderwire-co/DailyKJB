@@ -1,4 +1,4 @@
-# App Store listing: Daily KJB 1.1
+# App Store listing: Daily KJB 1.2
 
 Everything to enter in App Store Connect, field by field. Character counts are checked against Apple's limits.
 
@@ -6,7 +6,7 @@ Everything to enter in App Store Connect, field by field. Character counts are c
 
 1. **Signing.** Put your Apple Developer Team ID in `dailykjb/ios/Flutter/Signing.xcconfig` (copy the `.example` next to it). The file is git-ignored.
 2. **Family Controls.** Focus Mode uses Apple's Screen Time. The app and its three extensions each need Family Controls (Distribution) ticked on their identifiers; all four are. See [Family Controls](#family-controls) below.
-3. **Build numbers.** Every upload needs a higher build number: `version: 1.1.0+24` in `dailykjb/pubspec.yaml` means 1.1.0 (24), the latest uploaded (22 had no widgets; 23 has the widgets but clips the verse of the day's buttons on 6.3" iPhones). Every new upload needs a higher number. The extensions take their version and build number from it.
+3. **Version and build numbers.** `version: 1.2.0+25` in `dailykjb/pubspec.yaml` means 1.2.0 (25), the latest uploaded. Every upload needs a higher build number, and once a version is approved (1.1.0 was, with build 24) App Store Connect takes no more builds for it ("The train version '1.1.0' is closed"): the next upload needs a higher version too. The extensions take their version and build number from it.
 4. **Upload a build:**
    ```bash
    cd dailykjb && flutter build ipa --release && cd ..
@@ -56,7 +56,16 @@ An accountability Bible reading app: your chosen apps stay locked each day until
 
 **Description:** in `store/description.txt`.
 
-**What's New in 1.1.0:**
+**What's New in 1.2.0:**
+
+```
+• Quizzes from Apple Intelligence are now checked against the verses before they're asked
+• Reading time that fits you: measure your reading speed on a psalm, and Focus Mode asks for as long as the day's reading takes you
+• Time spent studying counts toward Focus Mode's reading time, and carries on if you leave the reading and come back
+• Cross references open on top of your reading, as deep as you follow them; one tap brings you back
+```
+
+**What's New in 1.1.0** (approved):
 
 ```
 A new Daily KJB.
@@ -73,7 +82,7 @@ A new Daily KJB.
 
 ## Version number
 
-The builds are `1.1.0`. If the version page in App Store Connect says `1.0`, the builds won't appear under Build: change the version on that page to `1.1.0`.
+A build appears under Build only on a version page with its version number. For 1.2.0: in App Store Connect, the app > the + beside iOS App > `1.2.0`, then choose build 25 there.
 
 ## Header and search results (Product Page Information)
 

@@ -5,7 +5,7 @@ Everything to enter in Play Console, field by field. Character counts are checke
 ## Before you upload
 
 1. **Signing.** Release builds are signed with the upload key named in `dailykjb/android/key.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`). That file and the `.jks` are git-ignored; keep a copy of both somewhere safe, since every update must be signed with the same upload key. Let Play App Signing hold the app signing key (the default for new apps).
-2. **Version code.** `version: 1.1.0+24` in `dailykjb/pubspec.yaml` gives versionName 1.1.0 and versionCode 24. Every upload needs a higher code than the last, and the iPhone build number comes from the same line, so bump it for whichever store is next.
+2. **Version code.** `version: 1.2.0+25` in `dailykjb/pubspec.yaml` gives versionName 1.2.0 and versionCode 25. Every upload needs a higher code than the last, and the iPhone build number comes from the same line, so bump it for whichever store is next.
 3. **Build:**
    ```bash
    cd dailykjb && flutter build appbundle --release
